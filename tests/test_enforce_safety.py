@@ -1,6 +1,6 @@
 """
 Tests for _enforce_safety() in gemini_agents.py.
-Run with: python test_enforce_safety.py
+Run with: python -m pytest tests/ -v
 """
 from core.gemini_agents import _enforce_safety
 

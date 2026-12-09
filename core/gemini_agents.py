@@ -31,6 +31,7 @@ from PIL import Image
 from io import BytesIO
 from dotenv import load_dotenv
 load_dotenv()
+from core.config import VIDEO_RULES
 
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 _client = None
@@ -475,7 +476,7 @@ def detect_objects_hybrid(image_source, status_callback=None, video=False, prev_
 
     status("Sending to Gemini for object identification...")
     client = _get_client()
-    if video:
+    if video and VIDEO_RULES:
         # Live-video path only. Photo uploads keep the original prompt and config below.
         prompt_text = _build_video_prompt(prev_objects)
         gen_cfg = _video_gen_config(GEMINI_MODEL)
@@ -555,7 +556,7 @@ def detect_objects_hybrid(image_source, status_callback=None, video=False, prev_
 
         status(f"  {raw_obj.get('label', '?')} — refined by {source}")
 
-    if video and prev_objects:
+    if video and prev_objects and VIDEO_RULES:
         objects = _match_previous_ids(objects, prev_objects, status)
 
     safety_zones = []

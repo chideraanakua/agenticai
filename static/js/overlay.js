@@ -197,6 +197,7 @@ function stopFrameLoop() {
   const b = document.getElementById("trackingBadge");
   if (b) b.style.display = "none";
   _clearLiveOverlay();
+  cameraBlocked = false;
 }
 
 // Video loop only. Tracking uses the 320x240 frame; Gemini re-detection gets a
@@ -257,6 +258,7 @@ function handleFrameResponse(data) {
   } else if (_frameLoop) {
     _setTrackingBadge("● tracking", "var(--green)");
   }
+  _applyCameraHealth(data.camera_health);
 }
 
 function pingStepComplete(idx) {
@@ -265,6 +267,21 @@ function pingStepComplete(idx) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ step_index: idx }),
   }).catch(() => {});
+}
+
+function _applyCameraHealth(h) {
+  const blocked = !!(h && h.healthy === false);
+  cameraBlocked = blocked;                       // read by animateSim()
+  const s = document.getElementById("simStatus");
+  if (blocked) {
+    _setTrackingBadge(`⚠ camera unreliable (${(h.reasons || []).join(", ")}) - actions paused`,
+                      "var(--red, #e5484d)");
+    const b = document.getElementById("trackingBadge");
+    if (b) b.setAttribute("data-tip", "The camera image looks unreliable, so robot actions are paused until it recovers");
+    if (s && simSorting) { s.textContent = "paused - camera unreliable"; s.style.color = "var(--red, #e5484d)"; }
+  } else if (s && simSorting && s.textContent.startsWith("paused")) {
+    s.textContent = "executing"; s.style.color = "var(--amber)";
+  }
 }
 
 function initWebSocket() {

@@ -1,0 +1,45 @@
+{
+  "thresholds": {
+    "blur_min_var": 40.0,
+    "blur_rel_drop": 0.35,
+    "dark_mean": 35.0,
+    "bright_mean": 220.0,
+    "exposure_jump": 30.0,
+    "frozen_diff": 0.15,
+    "frozen_frames": 5,
+    "flat_block_std": 5.0,
+    "obstruct_abs": 0.85,
+    "obstruct_delta": 0.25,
+    "baseline_alpha": 0.1
+  },
+  "configs": {
+    "baseline": {
+      "monitor": false,
+      "max_misses": 1,
+      "min_blocked": 1
+    },
+    "stability": {
+      "monitor": false,
+      "max_misses": 5,
+      "min_blocked": 3
+    },
+    "monitored": {
+      "monitor": true,
+      "max_misses": 5,
+      "min_blocked": 3
+    }
+  },
+  "args": {
+    "clips": [
+      "clips/1.mp4",
+      "clips/2.mp4",
+      "clips/3.mp4",
+      "clips/4.mp4"
+    ],
+    "fps": 5.0,
+    "repeats": 2,
+    "window_s": 6.0,
+    "seed": 0,
+    "out": "eval/results_replay"
+  }
+}

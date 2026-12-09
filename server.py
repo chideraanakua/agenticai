@@ -27,6 +27,9 @@ from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 import uvicorn
+from core import config as cfg
+from core.camera_health import CameraHealthMonitor, monitor_enabled
+camera_monitor = CameraHealthMonitor()
 
 from core.gemini_agents import (
     detect_objects_hybrid,
@@ -91,7 +94,7 @@ REPLAN_COOLDOWN: float = 8.0      # seconds between auto-replans
 _replan_lock = asyncio.Lock()
 _tracker_frame_size: tuple | None = None  # (w, h) CSRT was initialised at
 _ws_clients: list[WebSocket] = []
-MIN_BLOCKED_FRAMES = 3            # consecutive frames a path must be blocked before replanning
+MIN_BLOCKED_FRAMES = cfg.MIN_BLOCKED_FRAMES           # consecutive frames a path must be blocked before replanning
 _blocked_streak: int = 0
 # Guards tracker_pool / human_zone_tracker: frames are now tracked in worker threads,
 # while _init_trackers (replan or scan) swaps them out.
@@ -100,6 +103,7 @@ _tracker_state_lock = threading.RLock()
 _hi_frame_b64: str | None = None
 _hi_frame_time: float = 0.0
 HI_FRAME_MAX_AGE = 1.5            # seconds; older than this and objects may have moved
+_last_health = None               # latest camera health result (None = disabled / not checked yet)
 
 
 def log(msg, level="info"):
@@ -176,6 +180,9 @@ async def _auto_replan(frame_b64: str):
         detect_src = _hi_frame_b64
 
     async with _replan_lock:
+        if _last_health is not None and not _last_health.healthy:
+            log("Replan skipped: camera unhealthy", "warn")
+            return
         last_replan_time = time.time()
         log("Auto-replan: re-detecting workspace...", "replan")
         try:
@@ -187,6 +194,9 @@ async def _auto_replan(frame_b64: str):
             )
             if not workspace["workspace"]["objects"]:
                 log("Replan aborted: 0 objects detected, keeping previous plan", "warn")
+                return
+            if _last_health is not None and not _last_health.healthy:
+                log("Replan aborted: camera became unhealthy", "warn")
                 return
             current_workspace = workspace
 
@@ -276,7 +286,7 @@ async def serve_demo():
 @app.post("/api/detect")
 @limiter.limit("10/hour")
 async def detect_endpoint(request: Request):
-    global current_workspace, current_session_id
+    global current_workspace, current_session_id, _last_health, _blocked_streak
 
     body = await request.json()
     image_data = body.get("image")
@@ -285,6 +295,10 @@ async def detect_endpoint(request: Request):
         return JSONResponse({"error": "No image provided"}, status_code=400)
 
     try:
+        # New scan: forget the previous camera history
+        camera_monitor.reset()
+        _last_health = None
+        _blocked_streak = 0
         log("Starting hybrid detection...")
         # Opt-in: only the video-mode scan sends source="video". Uploads and photo scans
         # send nothing, so for them this call is exactly what it was before.
@@ -386,6 +400,7 @@ async def get_state():
         "safety_zone_count": len(ws.get("safety_zones", [])),
         "has_plan": current_plan is not None,
         "recent_log": status_log[-20:],
+        "config": cfg.summary(),
     }
 
 
@@ -498,7 +513,7 @@ def _track_frame_locked(frame):
 
 @app.post("/api/video/frame")
 async def video_frame_endpoint(request: Request):
-    global last_replan_time, _blocked_streak, _hi_frame_b64, _hi_frame_time
+    global last_replan_time, _blocked_streak, _hi_frame_b64, _hi_frame_time, _last_health
 
     body = await request.json()
     frame_b64 = body.get("frame")
@@ -516,6 +531,9 @@ async def video_frame_endpoint(request: Request):
     # Resize to match the resolution CSRT was initialised at (frontend sends 320x240)
     if _tracker_frame_size and (frame.shape[1], frame.shape[0]) != _tracker_frame_size:
         frame = cv2.resize(frame, _tracker_frame_size)
+
+    health = camera_monitor.check(frame) if monitor_enabled() else None
+    _last_health = health
 
     h, w = frame.shape[:2]
 
@@ -573,6 +591,9 @@ async def video_frame_endpoint(request: Request):
         stale_steps or lost_objects or release_deferred
         or _blocked_streak >= MIN_BLOCKED_FRAMES
     )
+    if health is not None and not health.healthy:
+        needs_replan = False
+        _blocked_streak = 0  # don't count blocked frames from a bad camera
     replanning = False
 
     if needs_replan and cooldown_clear and not _replan_lock.locked():
@@ -586,6 +607,7 @@ async def video_frame_endpoint(request: Request):
         "blocked_steps": list(set(blocked_steps)),
         "lost_objects": lost_objects,
         "replanning": replanning,
+        "camera_health": health.to_dict() if health else None,
     }
 
 
@@ -614,6 +636,7 @@ if __name__ == "__main__":
     print("  Gemini key:    " + (
         "SET" if os.environ.get("GEMINI_API_KEY") else "NOT SET"
     ))
+    print("  Config:        " + cfg.summary())
     print("=" * 54 + "\n")
     port = int(os.environ.get("PORT", 8000))
     host = os.environ.get("HOST", "127.0.0.1")

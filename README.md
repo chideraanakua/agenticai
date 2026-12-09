@@ -87,7 +87,7 @@ agentai/
 
 ## Prerequisites
 
-- Python 3.10 or later (tested on 3.12)
+- Python 3.10 or later (tested on 3.14)
 - A Gemini API key (free tier is sufficient — get one at https://aistudio.google.com/apikey)
 - A webcam or phone camera (or use photo upload)
 

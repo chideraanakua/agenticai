@@ -12,6 +12,7 @@ object positions and safety zones current at low cost.
 import os
 import cv2
 import numpy as np
+from core.config import MAX_MISSES
 
 # MediaPipe 0.10+ uses mp.tasks, not mp.solutions
 try:
@@ -66,7 +67,7 @@ class ObjectTracker:
         self.object_id = object_id
         self.lost = False
         self._misses = 0
-        self.MAX_MISSES = 5   # consecutive failed frames before the object counts as lost
+        self.MAX_MISSES = MAX_MISSES  # consecutive failed frames before the object counts as lost
         self._bbox = tuple(int(v) for v in bbox_xywh)
         try:
             self._tracker = cv2.legacy.TrackerCSRT_create()

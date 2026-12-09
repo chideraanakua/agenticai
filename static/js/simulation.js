@@ -439,7 +439,7 @@ function animateSim() {
   const dt = 0.016;
   simTime += dt;
 
-  if (simSorting && simPhase !== "idle" && simPhase !== "pause") {
+  if (simSorting && !cameraBlocked && simPhase !== "idle" && simPhase !== "pause") {
     simPhaseT = Math.min(1, simPhaseT + dt * 1.8);
     const e = sm(simPhaseT);
 

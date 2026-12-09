@@ -8,6 +8,7 @@ let _logPoll = null;
 let _frameLoop = null;
 let _offscreenCanvas = null;
 let _simWs = null;
+let cameraBlocked = false;
 
 function startLogPolling(onLog) {
   _logPoll = setInterval(async () => {
