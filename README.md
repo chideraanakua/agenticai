@@ -1,4 +1,4 @@
-# agentai
+# agenticai
 
 **Adaptive Spatial-Sorting & Safety Engine**
 Robotics & Simulation
@@ -19,7 +19,7 @@ Demo Link: https://turtle-superb-lovely.ngrok-free.app/
 
 ## What it does
 
-Point a camera at a messy table. agentai identifies every object, plans the optimal sorting sequence, enforces human safety zones, and executes the plan in a real-time 3D simulation — all in under 10 seconds.
+Point a camera at a messy table. agenticai identifies every object, plans the optimal sorting sequence, enforces human safety zones, and executes the plan in a real-time 3D simulation — all in under 10 seconds.
 
 ```
 Camera → Agent 1 (Gemini + OpenCV) → Agent 2 (Gemini) → Robot Arm Simulation
@@ -52,7 +52,7 @@ Every session is stored in SQLite with operator ratings and AI evaluator scores.
 ## Project structure
 
 ```
-agentai/
+agenticai/
 ├── server.py            # FastAPI backend — serves everything
 ├── tracker.py           # Frame-level tracking (CSRT + MediaPipe)
 ├── conftest.py          # pytest path setup
@@ -98,8 +98,8 @@ agentai/
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/chideraanakua/agentai
-cd agentai
+git clone https://github.com/chideraanakua/agenticai
+cd agenticai
 ```
 
 ### 2. Install Python dependencies
@@ -312,6 +312,15 @@ pip install opencv-python-headless
 
 ---
 
-## Team
+## Camera-health monitor and evaluation
+- core/camera_health.py blocks replans and pauses the arm when the camera input is unreliable
+  (blur, exposure, obstruction, frozen stream). CAMERA_MONITOR=off disables it; thresholds can be
+  overridden with CAMHEALTH_* environment variables.
+- Calibrate on a clip:      python core/camera_health.py clips/1.mp4
+- Fault injection:          python eval/inject_faults.py clips/1.mp4 clips/2.mp4
+- Offline replay:           python eval/replay.py clips/1.mp4   (needs clips/N_ws.json from cli/detect.py)
+- Results: eval/results_first_pass, results_calibration, results_final (held-out), results_replay.
+  Frozen thresholds: git tag thresholds-frozen-final.
+- The clips are not in the repository (people may be visible); record your own at 5 fps.
 
-**agentai** — the robot arm that thinks before it moves.
+**agenticai** — the robot arm that thinks before it moves.

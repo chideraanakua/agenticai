@@ -122,3 +122,7 @@ SQLite (`sessions.db`) stores sessions with: workspace JSON, plan JSON, object/z
 - CORS is wide open (`allow_origins=["*"]`) — fine for local demo only
 - `sessions.db` and `.env` are gitignored
 - SDK: uses `google-genai` (not the deprecated `google-generativeai`); client is `genai.Client`
+
+
+
+I added a "Camera-Health Monitor" section before the API Layer section, with the usage and the rule not to retune the thresholds without re-running the evaluation.

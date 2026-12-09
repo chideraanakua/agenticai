@@ -220,4 +220,6 @@ Camera live feed (5fps frame loop)
 - Dashboard with session review, per-session detail modal, and rating submission implemented
 - CONTEXT.md and CLAUDE.md created
 
+I added a changelog entry at the top of the changelog. It covers the monitor, the server and frontend wiring, the eval scripts, the frozen thresholds (exposure_jump 45→30 was the only change), and the known issues. It says the frontend pause is untested live.
+
 _Update this file whenever a meaningful feature lands, a design decision is made, or a known issue is resolved._
