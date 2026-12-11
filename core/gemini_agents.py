@@ -57,7 +57,7 @@ def _gemini_with_retry(fn, status_cb=None):
             return fn()
         except Exception as e:
             err = str(e).lower()
-            if any(k in err for k in ("429", "quota", "rate", "resource exhausted")):
+            if any(k in err for k in ("429", "quota", "rate", "resource exhausted", "503", "unavailable", "high demand", "overloaded")):
                 last_err = e
                 continue
             raise  # non-rate-limit error — fail immediately
