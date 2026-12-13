@@ -17,7 +17,7 @@ def _int(name, default):
         return default
 
 
-CAMERA_MONITOR = _flag("CAMERA_MONITOR", False)  # change default to True once the monitor exists
+CAMERA_MONITOR = _flag("CAMERA_MONITOR", True)  # change default to True once the monitor exists
 MAX_MISSES = _int("MAX_MISSES", 5)
 MIN_BLOCKED_FRAMES = _int("MIN_BLOCKED_FRAMES", 3)
 VIDEO_RULES = _flag("VIDEO_RULES", True)
