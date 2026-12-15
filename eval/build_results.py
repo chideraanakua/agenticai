@@ -35,9 +35,14 @@ N_FAULT_FREE_CAL = 107 + 118 + 106      # unique frames in calibration clips 1-3
 N_FAULT_FREE_HELD = 107                 # held-out clip 4 at 5 fps
 N_CAL_RUNS, N_HELD_RUNS, N_REPLAY_RUNS = 15, 10, 8
 
-# ---- palette (validated: scripts/validate_palette.js, light mode) -----------
-BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
-INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
+# ---- palette (colour-blind-safe Okabe-Ito hues plus hatching) -----------
+# One report-wide colour system. Replay configurations (fig_replay):
+BASELINE, STABILITY, FULL = "#0072B2", "#D55E00", "#009E73"   # blue, vermillion, bluish green
+# Evaluation splits (fig_detection) use different hues so the two figures never share a colour:
+CALIB, HELDOUT = "#7F7F7F", "#6A4C93"                          # grey, purple
+INK, INK2, GRID, EDGE, ZERO = "#222222", "#222222", "#D9D9D9", "#333333", "#666666"
+HATCH_PLAIN = HATCH_DIAG = HATCH_DOT = ""                       # plain filled bars, dark edges
+plt.rcParams["font.family"] = ["Arial", "DejaVu Sans"]
 
 FAULT_NAME = {"blur": "Blur", "exposure": "Exposure", "obstruction": "Obstruction", "freeze": "Freeze"}
 
@@ -83,11 +88,11 @@ def v(df, f, s, col):
 # =============================================================================
 
 def style_axes(ax):
-    for sp in ("top", "right"):
-        ax.spines[sp].set_visible(False)
-    for sp in ("left", "bottom"):
-        ax.spines[sp].set_color("#b0b0b0")
-    ax.tick_params(colors=INK2, labelsize=7.5, length=2.5)
+    for sp in ("top", "right", "left", "bottom"):
+        ax.spines[sp].set_visible(True)
+        ax.spines[sp].set_color("#595959")
+        ax.spines[sp].set_linewidth(0.8)
+    ax.tick_params(colors="#222222", labelsize=8, length=3)
     ax.yaxis.grid(True, color=GRID, linewidth=0.7)
     ax.set_axisbelow(True)
 
@@ -101,25 +106,26 @@ def fig_detection(cal, held, out):
     for ax, f in zip(axes.ravel(), faults):
         sevs = [s for (ff, s) in cal.index if ff == f]
         x = np.arange(len(sevs))
-        for off, df, colour in ((-w / 2, cal, BLUE), (w / 2, held, ORANGE)):
+        for off, df, colour, hatch in ((-w / 2, cal, CALIB, HATCH_PLAIN), (w / 2, held, HELDOUT, HATCH_DIAG)):
             m = np.array([100 * v(df, f, s, "recall_mean") for s in sevs])
             sd = np.array([100 * v(df, f, s, "recall_s") for s in sevs])
-            ax.bar(x + off, m, w, color=colour, edgecolor="white", linewidth=1.2, zorder=2)
+            ax.bar(x + off, m, w, facecolor=colour, edgecolor=EDGE, linewidth=0.8, hatch=hatch, zorder=2)
             lo, hi = np.minimum(sd, m), np.minimum(sd, 100 - m)
             has = sd > 0.5
             ax.errorbar((x + off)[has], m[has], yerr=[lo[has], hi[has]], fmt="none",
-                        ecolor="#444444", elinewidth=0.8, capsize=2, zorder=3)
+                        ecolor=EDGE, elinewidth=0.8, capsize=2.5, capthick=0.8, zorder=3)
             for xi, mi, hi_i in zip(x + off, m, hi):
-                ax.text(xi, mi + hi_i + 2.5, rnd(mi, 0), ha="center", va="bottom", fontsize=6.5, color=INK)
+                ax.text(xi, mi + hi_i + 2.5, rnd(mi, 0), ha="center", va="bottom", fontsize=6.5, color=(INK if mi > 0 else ZERO))
         ax.set_xticks(x)
         ax.set_xticklabels([sev_plain(f, s) for s in sevs])
         ax.set_ylim(0, 120)
         ax.set_yticks([0, 25, 50, 75, 100])
-        ax.set_title(titles[f], fontsize=8.5, color=INK, loc="left", pad=6)
+        ax.set_title(titles[f], fontsize=9, color=INK, loc="center", pad=6)
         style_axes(ax)
     for ax in axes[:, 0]:
         ax.set_ylabel("Faulted frames flagged (%)", fontsize=8, color=INK2)
-    handles = [plt.Rectangle((0, 0), 1, 1, color=BLUE), plt.Rectangle((0, 0), 1, 1, color=ORANGE)]
+    handles = [plt.Rectangle((0, 0), 1, 1, facecolor=CALIB, edgecolor=EDGE, linewidth=0.9, hatch=HATCH_PLAIN),
+               plt.Rectangle((0, 0), 1, 1, facecolor=HELDOUT, edgecolor=EDGE, linewidth=0.9, hatch=HATCH_DIAG)]
     fig.legend(handles, [f"Calibration clips (n = {N_CAL_RUNS} runs)", f"Held-out clip (n = {N_HELD_RUNS} runs)"],
                loc="upper center", ncol=2, frameon=False, fontsize=8, bbox_to_anchor=(0.5, 1.0))
     fig.tight_layout(rect=(0, 0, 1, 0.95), h_pad=1.6)
@@ -131,9 +137,9 @@ def fig_detection(cal, held, out):
 def fig_replay(rep, out):
     faults = [("blur", "sigma3", "Blur\nσ=3"), ("exposure", "x0.45", "Exposure\n×0.45"),
               ("obstruction", "80%", "Obstruction\n80%"), ("freeze", "3s", "Freeze\n3 s")]
-    configs = [("baseline", "Baseline (monitor off, M=1, B=1)", BLUE),
-               ("stability", "Stability changes only (M=5, B=3)", ORANGE),
-               ("monitored", "Full system (monitor on)", AQUA)]
+    configs = [("baseline", "Baseline (monitor off, M=1, B=1)", BASELINE, HATCH_PLAIN),
+               ("stability", "Stability changes only (M=5, B=3)", STABILITY, HATCH_DIAG),
+               ("monitored", "Full system (monitor on)", FULL, HATCH_DOT)]
     panels = [("steps_in_mean", "(a) Steps completed on faulted frames"),
               ("replans_in_mean", "(b) Replans triggered inside the fault window")]
     fig, axes = plt.subplots(1, 2, figsize=(6.8, 3.3))
@@ -141,20 +147,20 @@ def fig_replay(rep, out):
     x = np.arange(len(faults))
     for ax, (col, title) in zip(axes, panels):
         top = 0
-        for k, (cfg, _, colour) in enumerate(configs):
+        for k, (cfg, _, colour, hatch) in enumerate(configs):
             vals = np.array([rep.xs(cfg, level="config").loc[(f, s), col] for f, s, _ in faults])
-            ax.bar(x + (k - 1) * w, vals, w, color=colour, edgecolor="white", linewidth=1.2, zorder=2)
+            ax.bar(x + (k - 1) * w, vals, w, facecolor=colour, edgecolor=EDGE, linewidth=0.8, hatch=hatch, zorder=2)
             for xi, vi in zip(x + (k - 1) * w, vals):
-                ax.text(xi, vi + 0.02, rnd(vi, 2), ha="center", va="bottom", fontsize=6.5, color=INK, rotation=90)
+                ax.text(xi, vi + 0.02, rnd(vi, 2), ha="center", va="bottom", fontsize=6.5, color=(INK if vi > 0 else ZERO), rotation=90)
             top = max(top, vals.max())
         ax.set_xticks(x)
         ax.set_xticklabels([lab for _, _, lab in faults])
         ax.set_ylim(0, top + 0.34)
-        ax.set_title(title, fontsize=8.5, color=INK, loc="left", pad=6)
+        ax.set_title(title, fontsize=9, color=INK, loc="center", pad=6)
         style_axes(ax)
     axes[0].set_ylabel("Mean per run", fontsize=8, color=INK2)
-    handles = [plt.Rectangle((0, 0), 1, 1, color=c) for _, _, c in configs]
-    fig.legend(handles, [n for _, n, _ in configs], loc="upper center", ncol=3, frameon=False,
+    handles = [plt.Rectangle((0, 0), 1, 1, facecolor=c, edgecolor=EDGE, linewidth=0.9, hatch=h) for _, _, c, h in configs]
+    fig.legend(handles, [n for _, n, _, _ in configs], loc="upper center", ncol=3, frameon=False,
                fontsize=7.2, bbox_to_anchor=(0.5, 1.0), columnspacing=1.2, handlelength=1.2)
     fig.tight_layout(rect=(0, 0, 1, 0.9))
     for ext in ("pdf", "png"):
